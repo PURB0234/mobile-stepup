@@ -33,7 +33,11 @@ class _RewardPageState extends State<RewardPage> {
   Future<void> _reloadAndWait() async {
     final future = widget.service.fetchRewards();
     setState(() => _rewardsFuture = future);
-    await future;
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder displays the request error in the page.
+    }
   }
 
   @override
@@ -90,7 +94,7 @@ class _RewardPageState extends State<RewardPage> {
                       ? GridView.builder(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.67),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.62),
                           itemCount: rewards.length,
                           itemBuilder: (context, index) => _RewardGridCard(reward: rewards[index]),
                         )
@@ -170,9 +174,9 @@ class _RewardGridCard extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE8EDE9))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(flex: 5, child: SizedBox(width: double.infinity, child: _RewardImage(path: reward.image))),
+      Expanded(flex: 4, child: SizedBox(width: double.infinity, child: _RewardImage(path: reward.image))),
       Expanded(
-        flex: 4,
+        flex: 5,
         child: Padding(
           padding: const EdgeInsets.all(11),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
