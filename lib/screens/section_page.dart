@@ -7,9 +7,10 @@ const _muted = Color(0xFF718078);
 enum StepUpSection { rewards, challenges, social }
 
 class SectionPage extends StatelessWidget {
-  const SectionPage({super.key, required this.section});
+  const SectionPage({super.key, required this.section, required this.onLogout});
 
   final StepUpSection section;
+  final Future<void> Function() onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +27,7 @@ class SectionPage extends StatelessWidget {
           fontWeight: FontWeight.w800,
         ),
         centerTitle: false,
+        actions: [IconButton(tooltip: 'Keluar', onPressed: onLogout, icon: const Icon(Icons.logout_rounded))],
       ),
       body: SafeArea(
         top: false,
