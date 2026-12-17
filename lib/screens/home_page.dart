@@ -37,7 +37,7 @@ class _HomePageState extends State<HomePage> {
   String get _firstName {
     final name = widget.user.name.trim();
     if (name.isEmpty) return 'Teman';
-    return name.split(RegExp(r'\\s+')).first;
+    return name.split(RegExp(r'\s+')).first;
   }
 
   @override
@@ -299,7 +299,7 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 14),
           const Row(
             children: [
-              Expanded(child: _ActivityMetric(icon: Icons.footprint_rounded, label: 'Langkah')),
+              Expanded(child: _ActivityMetric(icon: Icons.directions_walk_rounded, label: 'Langkah')),
               _MetricDivider(),
               Expanded(child: _ActivityMetric(icon: Icons.local_fire_department_rounded, label: 'Kalori')),
               _MetricDivider(),
