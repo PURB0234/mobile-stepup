@@ -78,7 +78,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (_user != null) {
-      return HomePage(user: _user!, onLogout: _onLogout);
+      return HomePage(user: _user!, onLogout: _onLogout, api: _auth.api);
     }
 
     return FutureBuilder<AppUser?>(
