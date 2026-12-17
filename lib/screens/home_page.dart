@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/user.dart';
+import '../services/api_service.dart';
+import '../services/reward_service.dart';
+import 'reward_page.dart';
 import 'section_page.dart';
 
 const _green = Color(0xFF176B4D);
@@ -14,10 +17,12 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.user,
     required this.onLogout,
+    required this.api,
   });
 
   final AppUser user;
   final Future<void> Function() onLogout;
+  final ApiService api;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -110,7 +115,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
-          const SectionPage(section: StepUpSection.rewards),
+          RewardPage(service: RewardService(widget.api), points: user.points),
           const SectionPage(section: StepUpSection.challenges),
           const SectionPage(section: StepUpSection.social),
         ],
