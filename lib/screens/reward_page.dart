@@ -11,6 +11,7 @@ class RewardPage extends StatefulWidget {
   final RewardService service;
   final int points, userId;
   final ValueChanged<int> onPointsChanged;
+  final Future<void> Function() onLogout;
   @override
   State<RewardPage> createState() => _RewardPageState();
 }
@@ -21,6 +22,7 @@ class _RewardPageState extends State<RewardPage> {
   int points = 0, tab = 0;
   bool grid = true, busy = false;
   int? busyId;
+  bool loggingOut = false;
   @override
   void initState() { super.initState(); points = widget.points; _load(); }
   void _load() { rewards = widget.service.fetchRewards(); history = widget.service.fetchHistory(widget.userId); }
@@ -49,10 +51,15 @@ class _RewardPageState extends State<RewardPage> {
     }
   }
 
+  Future<void> _logout() async {
+    setState(() => loggingOut = true);
+    try { await widget.onLogout(); } finally { if (mounted) setState(() => loggingOut = false); }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF6F8F6),
-    appBar: AppBar(title: const Text('Reward'), backgroundColor: const Color(0xFFF6F8F6), actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Text('Reward'), backgroundColor: const Color(0xFFF6F8F6), actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)), IconButton(tooltip: 'Keluar', onPressed: loggingOut ? null : _logout, icon: loggingOut ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.logout_rounded))]),
     body: Column(children: [
       Container(margin: const EdgeInsets.fromLTRB(18, 8, 18, 14), padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(18)), child: Row(children: [const Expanded(child: Text('POIN KAMU', style: TextStyle(color: Colors.white))), Text(points.toString() + ' poin', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))])),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: SegmentedButton<int>(segments: const [ButtonSegment(value: 0, label: Text('Katalog')), ButtonSegment(value: 1, label: Text('Riwayat'))], selected: {tab}, onSelectionChanged: (s) => setState(() => tab = s.first))),
