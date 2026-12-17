@@ -11,6 +11,8 @@ class AuthService {
   static const String _tokenKey = 'stepup_auth_token';
 
   final ApiService _api;
+
+  ApiService get api => _api;
   final FlutterSecureStorage _storage;
 
   Future<AppUser?> restoreSession() async {
