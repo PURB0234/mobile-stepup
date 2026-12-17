@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/user.dart';
+import 'section_page.dart';
 
 const _green = Color(0xFF176B4D);
 const _darkGreen = Color(0xFF104B38);
@@ -24,6 +25,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _loggingOut = false;
+  int _selectedIndex = 0;
 
   Future<void> _logout() async {
     setState(() => _loggingOut = true);
@@ -45,7 +47,10 @@ class _HomePageState extends State<HomePage> {
     final user = widget.user;
     return Scaffold(
       backgroundColor: const Color(0xFFF6F8F6),
-      body: SafeArea(
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          SafeArea(
         bottom: false,
         child: CustomScrollView(
           slivers: [
@@ -104,6 +109,42 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
+      ),
+          const SectionPage(section: StepUpSection.rewards),
+          const SectionPage(section: StepUpSection.challenges),
+          const SectionPage(section: StepUpSection.social),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => _selectedIndex = index);
+        },
+        backgroundColor: Colors.white,
+        indicatorColor: _mint,
+        elevation: 8,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.card_giftcard_outlined),
+            selectedIcon: Icon(Icons.card_giftcard_rounded),
+            label: 'Reward',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.flag_outlined),
+            selectedIcon: Icon(Icons.flag_rounded),
+            label: 'Challenge',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            selectedIcon: Icon(Icons.groups_rounded),
+            label: 'Social',
+          ),
+        ],
       ),
     );
   }
