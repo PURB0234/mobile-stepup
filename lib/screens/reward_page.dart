@@ -7,7 +7,7 @@ import '../services/reward_service.dart';
 const green = Color(0xFF176B4D);
 
 class RewardPage extends StatefulWidget {
-  const RewardPage({super.key, required this.service, required this.points, required this.userId, required this.onPointsChanged});
+  const RewardPage({super.key, required this.service, required this.points, required this.userId, required this.onPointsChanged, required this.onLogout});
   final RewardService service;
   final int points, userId;
   final ValueChanged<int> onPointsChanged;
