@@ -1,275 +1,99 @@
 import 'package:flutter/material.dart';
 import '../config/api_config.dart';
+import '../models/redemption.dart';
 import '../models/reward.dart';
 import '../services/reward_service.dart';
 
-const _green = Color(0xFF176B4D);
-const _ink = Color(0xFF17251E);
-const _muted = Color(0xFF718078);
-const _page = Color(0xFFF6F8F6);
-
-enum _RewardLayout { grid, list }
+const green = Color(0xFF176B4D);
 
 class RewardPage extends StatefulWidget {
-  const RewardPage({super.key, required this.service, required this.points});
+  const RewardPage({super.key, required this.service, required this.points, required this.userId, required this.onPointsChanged});
   final RewardService service;
-  final int points;
+  final int points, userId;
+  final ValueChanged<int> onPointsChanged;
   @override
   State<RewardPage> createState() => _RewardPageState();
 }
 
 class _RewardPageState extends State<RewardPage> {
-  late Future<List<Reward>> _rewardsFuture;
-  _RewardLayout _layout = _RewardLayout.grid;
-
+  late Future<List<Reward>> rewards;
+  late Future<List<Redemption>> history;
+  int points = 0, tab = 0;
+  bool grid = true, busy = false;
+  int? busyId;
   @override
-  void initState() {
-    super.initState();
-    _rewardsFuture = widget.service.fetchRewards();
-  }
+  void initState() { super.initState(); points = widget.points; _load(); }
+  void _load() { rewards = widget.service.fetchRewards(); history = widget.service.fetchHistory(widget.userId); }
+  Future<void> _refreshRewards() async { final f = widget.service.fetchRewards(); setState(() => rewards = f); try { await f; } catch (_) {} }
+  Future<void> _refreshHistory() async { final f = widget.service.fetchHistory(widget.userId); setState(() => history = f); try { await f; } catch (_) {} }
 
-  void _reload() => setState(() => _rewardsFuture = widget.service.fetchRewards());
-
-  Future<void> _reloadAndWait() async {
-    final future = widget.service.fetchRewards();
-    setState(() => _rewardsFuture = future);
+  Future<void> _redeem(Reward r) async {
+    if (busy || r.stock < 1 || points < r.points) return;
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Konfirmasi penukaran'),
+      content: Text('Tukar "' + r.name + '" dengan ' + r.points.toString() + ' poin? Sisa poin: ' + (points-r.points).toString() + '.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ya, tukarkan'))],
+    ));
+    if (yes != true || !mounted) return;
+    setState(() { busy = true; busyId = r.id; });
     try {
-      await future;
-    } catch (_) {
-      // FutureBuilder displays the request error in the page.
+      final remaining = await widget.service.redeem(r.id);
+      if (!mounted) return;
+      setState(() { points = remaining; busy = false; busyId = null; rewards = widget.service.fetchRewards(); history = widget.service.fetchHistory(widget.userId); });
+      widget.onPointsChanged(remaining);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reward berhasil ditukar!')));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { busy = false; busyId = null; });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _page,
-      appBar: AppBar(
-        backgroundColor: _page,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('Reward', style: TextStyle(color: _ink, fontSize: 21, fontWeight: FontWeight.w800)),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 16), child: _pointsCard()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 13),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Daftar reward', style: TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w800)),
-                        SizedBox(height: 3),
-                        Text('Pilih hadiah yang ingin kamu lihat.', style: TextStyle(color: _muted, fontSize: 11)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5EBE6))),
-                    child: Row(children: [
-                      _layoutButton(Icons.grid_view_rounded, _layout == _RewardLayout.grid, () => setState(() => _layout = _RewardLayout.grid)),
-                      _layoutButton(Icons.view_list_rounded, _layout == _RewardLayout.list, () => setState(() => _layout = _RewardLayout.list)),
-                    ]),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: FutureBuilder<List<Reward>>(
-                future: _rewardsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: _green));
-                  if (snapshot.hasError) return _error(snapshot.error);
-                  final rewards = snapshot.data ?? const <Reward>[];
-                  if (rewards.isEmpty) return _empty();
-                  return RefreshIndicator(
-                    color: _green,
-                    onRefresh: _reloadAndWait,
-                    child: _layout == _RewardLayout.grid
-                      ? GridView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.62),
-                          itemCount: rewards.length,
-                          itemBuilder: (context, index) => _RewardGridCard(reward: rewards[index]),
-                        )
-                      : ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
-                          itemCount: rewards.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (context, index) => _RewardListCard(reward: rewards[index]),
-                        ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _pointsCard() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(19),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [_green, Color(0xFF104B38)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-      borderRadius: BorderRadius.circular(22),
-    ),
-    child: Row(children: [
-      const Expanded(child: Text('POIN KAMU', style: TextStyle(color: Color(0xFFD8E9DF), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2))),
-      Text('${widget.points} poin', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
-      const SizedBox(width: 8),
-      const Icon(Icons.stars_rounded, color: Color(0xFFFFD66B), size: 24),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF6F8F6),
+    appBar: AppBar(title: const Text('Reward'), backgroundColor: const Color(0xFFF6F8F6), actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh))]),
+    body: Column(children: [
+      Container(margin: const EdgeInsets.fromLTRB(18, 8, 18, 14), padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(18)), child: Row(children: [const Expanded(child: Text('POIN KAMU', style: TextStyle(color: Colors.white))), Text(points.toString() + ' poin', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))])),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: SegmentedButton<int>(segments: const [ButtonSegment(value: 0, label: Text('Katalog')), ButtonSegment(value: 1, label: Text('Riwayat'))], selected: {tab}, onSelectionChanged: (s) => setState(() => tab = s.first))),
+      if (tab == 0) Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 8), child: Row(children: [const Expanded(child: Text('Daftar reward', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17))), IconButton(onPressed: () => setState(() => grid = true), icon: Icon(Icons.grid_view, color: grid ? green : Colors.grey)), IconButton(onPressed: () => setState(() => grid = false), icon: Icon(Icons.view_list, color: !grid ? green : Colors.grey))])),
+      Expanded(child: tab == 0 ? _catalog() : _history()),
     ]),
   );
 
-  Widget _layoutButton(IconData icon, bool selected, VoidCallback onTap) => IconButton(
-    visualDensity: VisualDensity.compact,
-    constraints: const BoxConstraints.tightFor(width: 36, height: 34),
-    onPressed: onTap,
-    style: IconButton.styleFrom(backgroundColor: selected ? const Color(0xFFE8F4ED) : Colors.transparent, foregroundColor: selected ? _green : _muted, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
-    icon: Icon(icon, size: 19),
-  );
+  Widget _catalog() => FutureBuilder<List<Reward>>(future: rewards, builder: (c,s) {
+    if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+    if (s.hasError) return _error(s.error, _refreshRewards);
+    final data = s.data ?? [];
+    if (data.isEmpty) return const Center(child: Text('Belum ada reward tersedia.'));
+    return RefreshIndicator(onRefresh: _refreshRewards, child: grid
+      ? GridView.builder(padding: const EdgeInsets.all(14), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .58, crossAxisSpacing: 12, mainAxisSpacing: 12), itemCount: data.length, itemBuilder: (c,i) => _rewardCard(data[i]))
+      : ListView.separated(padding: const EdgeInsets.all(14), itemCount: data.length, separatorBuilder: (_,__) => const SizedBox(height: 10), itemBuilder: (c,i) => _rewardListCard(data[i])));
+  });
 
-  Widget _error(Object? error) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(28),
-    children: [
-      const SizedBox(height: 55),
-      const Icon(Icons.cloud_off_rounded, color: _muted, size: 48),
-      const SizedBox(height: 14),
-      const Text('Reward belum bisa dimuat', textAlign: TextAlign.center, style: TextStyle(color: _ink, fontSize: 16, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 7),
-      Text(error?.toString() ?? 'Terjadi kesalahan.', textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 12)),
-      const SizedBox(height: 16),
-      Center(child: FilledButton.icon(onPressed: _reload, style: FilledButton.styleFrom(backgroundColor: _green), icon: const Icon(Icons.refresh_rounded), label: const Text('Coba lagi'))),
-    ],
-  );
+  Widget _history() => FutureBuilder<List<Redemption>>(future: history, builder: (c,s) {
+    if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+    if (s.hasError) return _error(s.error, _refreshHistory);
+    final data = s.data ?? [];
+    if (data.isEmpty) return const Center(child: Text('Kamu belum pernah menukarkan reward.'));
+    return RefreshIndicator(onRefresh: _refreshHistory, child: ListView.separated(padding: const EdgeInsets.all(14), itemCount: data.length, separatorBuilder: (_,__) => const SizedBox(height: 10), itemBuilder: (c,i) {
+      final x = data[i];
+      return Card(child: ListTile(leading: _image(x.rewardImage, 52), title: Text(x.rewardName), subtitle: Text(_date(x.redeemedAt)), trailing: Text('-' + x.pointsUsed.toString() + ' poin', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold))));
+    }));
+  });
 
-  Widget _empty() => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(28),
-    children: const [
-      SizedBox(height: 65),
-      Icon(Icons.card_giftcard_outlined, color: _muted, size: 48),
-      SizedBox(height: 14),
-      Text('Belum ada reward tersedia.', textAlign: TextAlign.center, style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w700)),
-    ],
-  );
-}
+  Widget _rewardCard(Reward r) => Card(clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: _image(r.image, double.infinity)), Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green, fontSize: 11)), const SizedBox(height: 6), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar')))]))]));
 
-class _RewardGridCard extends StatelessWidget {
-  const _RewardGridCard({required this.reward});
-  final Reward reward;
+  Widget _rewardListCard(Reward r) => Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [_image(r.image, 92), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green)), const SizedBox(height: 5), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'))) ]))])));
 
-  @override
-  Widget build(BuildContext context) => Container(
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE8EDE9))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(flex: 4, child: SizedBox(width: double.infinity, child: _RewardImage(path: reward.image))),
-      Expanded(
-        flex: 5,
-        child: Padding(
-          padding: const EdgeInsets.all(11),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(reward.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w800)),
-            if (reward.description.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Expanded(child: Text(reward.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10, height: 1.35))),
-            ] else const Spacer(),
-            Row(children: [
-              const Icon(Icons.stars_rounded, color: Color(0xFFD69A32), size: 16),
-              const SizedBox(width: 4),
-              Expanded(child: Text('${reward.points} poin', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _green, fontSize: 12, fontWeight: FontWeight.w900))),
-            ]),
-            const SizedBox(height: 5),
-            _StockLabel(stock: reward.stock),
-          ]),
-        ),
-      ),
-    ]),
-  );
-}
-
-class _RewardListCard extends StatelessWidget {
-  const _RewardListCard({required this.reward});
-  final Reward reward;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(11),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFE8EDE9))),
-    child: Row(children: [
-      ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 104, height: 112, child: _RewardImage(path: reward.image))),
-      const SizedBox(width: 13),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(reward.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w800)),
-        if (reward.description.isNotEmpty) ...[
-          const SizedBox(height: 5),
-          Text(reward.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 11, height: 1.35)),
-        ],
-        const SizedBox(height: 9),
-        Row(children: [
-          const Icon(Icons.stars_rounded, color: Color(0xFFD69A32), size: 16),
-          const SizedBox(width: 4),
-          Text('${reward.points} poin', style: const TextStyle(color: _green, fontSize: 12, fontWeight: FontWeight.w900)),
-        ]),
-        const SizedBox(height: 5),
-        _StockLabel(stock: reward.stock),
-      ])),
-    ]),
-  );
-}
-
-class _StockLabel extends StatelessWidget {
-  const _StockLabel({required this.stock});
-  final int stock;
-
-  @override
-  Widget build(BuildContext context) {
-    final available = stock > 0;
-    return Row(children: [
-      Icon(available ? Icons.check_circle_rounded : Icons.remove_circle_rounded, size: 13, color: available ? _green : Colors.redAccent),
-      const SizedBox(width: 4),
-      Text(available ? 'Stok: $stock' : 'Stok habis', style: TextStyle(color: available ? _muted : Colors.redAccent, fontSize: 10, fontWeight: FontWeight.w600)),
-    ]);
-  }
-}
-
-class _RewardImage extends StatelessWidget {
-  const _RewardImage({required this.path});
-  final String? path;
-
-  String? get _url {
-    if (path == null || path!.isEmpty) return null;
-    final value = path!.trim();
-    final parsed = Uri.tryParse(value);
-    if (parsed != null && parsed.hasScheme) return value;
-    final api = Uri.parse(ApiConfig.baseUrl);
-    var basePath = api.path;
-    if (basePath.endsWith('/api')) basePath = basePath.substring(0, basePath.length - 4);
-    final relative = value.startsWith('uploads/') ? value : 'uploads/$value';
-    return api.replace(path: '$basePath/$relative', query: null, fragment: null).toString();
+  Widget _image(String? path, double size) {
+    if (path == null || path.isEmpty) return Container(width: size, height: size, color: const Color(0xFFE8F4ED), child: const Icon(Icons.card_giftcard, color: green));
+    final parsed = Uri.tryParse(path);
+    var url = path;
+    if (parsed == null || !parsed.hasScheme) { final api = Uri.parse(ApiConfig.baseUrl); var base = api.path; if (base.endsWith('/api')) base = base.substring(0, base.length-4); url = api.replace(path: base + '/uploads/' + (path.startsWith('uploads/') ? path.substring(8) : path)).toString(); }
+    return Image.network(url, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_,__,___) => Container(width: size, height: size, color: const Color(0xFFE8F4ED), child: const Icon(Icons.card_giftcard, color: green)));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final url = _url;
-    if (url == null) return _placeholder();
-    return Image.network(url, fit: BoxFit.cover, width: double.infinity, errorBuilder: (_, __, ___) => _placeholder());
-  }
-
-  Widget _placeholder() => Container(
-    color: const Color(0xFFE8F4ED),
-    alignment: Alignment.center,
-    child: const Icon(Icons.card_giftcard_rounded, color: _green, size: 37),
-  );
+  Widget _error(Object? e, Future<void> Function() retry) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(e.toString(), textAlign: TextAlign.center), const SizedBox(height: 10), FilledButton(onPressed: retry, child: const Text('Coba lagi'))])));
+  String _date(DateTime? d) => d == null ? 'Tanggal tidak tersedia' : d.toLocal().toString().substring(0,16);
 }
