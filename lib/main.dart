@@ -66,8 +66,13 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _onLogout() async {
-    await _auth.logout();
-    if (mounted) setState(() => _user = null);
+    try {
+      await _auth.logout();
+    } catch (_) {
+      // The local token is cleared in AuthService even if the API is unreachable.
+    } finally {
+      if (mounted) setState(() => _user = null);
+    }
   }
 
   @override
