@@ -126,9 +126,9 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
-          RewardPage(service: RewardService(widget.api), points: _points, userId: user.id, onPointsChanged: _onPointsChanged),
-          const SectionPage(section: StepUpSection.challenges),
-          const SectionPage(section: StepUpSection.social),
+          RewardPage(service: RewardService(widget.api), points: _points, userId: user.id, onPointsChanged: _onPointsChanged, onLogout: _logout),
+          SectionPage(section: StepUpSection.challenges, onLogout: _logout),
+          SectionPage(section: StepUpSection.social, onLogout: _logout),
         ],
       ),
       bottomNavigationBar: NavigationBar(
