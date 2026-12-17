@@ -31,6 +31,17 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _loggingOut = false;
   int _selectedIndex = 0;
+  late int _points;
+
+  @override
+  void initState() {
+    super.initState();
+    _points = widget.user.points;
+  }
+
+  void _onPointsChanged(int value) {
+    setState(() => _points = value);
+  }
 
   Future<void> _logout() async {
     setState(() => _loggingOut = true);
@@ -80,7 +91,7 @@ class _HomePageState extends State<HomePage> {
                     style: TextStyle(color: _muted, fontSize: 14),
                   ),
                   const SizedBox(height: 22),
-                  _buildPointsCard(user.points),
+                  _buildPointsCard(_points),
                   const SizedBox(height: 26),
                   const _SectionHeading(
                     title: 'Aktivitas hari ini',
@@ -115,7 +126,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
-          RewardPage(service: RewardService(widget.api), points: user.points),
+          RewardPage(service: RewardService(widget.api), points: _points, userId: user.id, onPointsChanged: _onPointsChanged),
           const SectionPage(section: StepUpSection.challenges),
           const SectionPage(section: StepUpSection.social),
         ],
