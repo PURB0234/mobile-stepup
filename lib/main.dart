@@ -71,7 +71,13 @@ class _AuthGateState extends State<AuthGate> {
     } catch (_) {
       // The local token is cleared in AuthService even if the API is unreachable.
     } finally {
-      if (mounted) setState(() => _user = null);
+      if (mounted) {
+        setState(() {
+          _user = null;
+          // Prevent FutureBuilder from restoring the completed pre-logout session.
+          _sessionFuture = Future.value(null);
+        });
+      }
     }
   }
 
