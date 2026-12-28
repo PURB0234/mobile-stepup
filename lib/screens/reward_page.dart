@@ -156,7 +156,33 @@ class _RewardPageState extends State<RewardPage> {
         await _refreshRewards();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(item == null ? 'Reward ditambahkan.' : 'Reward diperbarui.')));
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.error_outline, color: Colors.red),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('Gagal menyimpan reward')),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: SelectableText(
+                  e.toString(),
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Tutup'),
+                ),
+              ],
+            ),
+          );
+        }
       }
     }
     name.dispose(); desc.dispose(); cost.dispose(); stock.dispose(); image.dispose();
