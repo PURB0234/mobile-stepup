@@ -127,7 +127,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
-          RewardPage(service: RewardService(widget.api), points: _points, userId: user.id, onPointsChanged: _onPointsChanged, onLogout: _logout),
+          RewardPage(service: RewardService(widget.api), points: _points, userId: user.id, onPointsChanged: _onPointsChanged, onLogout: _logout, isAdmin: (user.role ?? '').toLowerCase() == 'admin'),
           ChallengePage(api: widget.api, userId: user.id, onPointsChanged: _onPointsChanged, onLogout: _logout),
           SectionPage(section: StepUpSection.social, onLogout: _logout),
         ],
