@@ -25,5 +25,13 @@ class Challenge {
     currentProgress: _int(json['current_progress']),
     completionStatus: json['completion_status']?.toString(),
   );
+  Challenge copyWith({int? currentProgress, String? completionStatus}) => Challenge(
+    id: id, title: title, description: description, goalType: goalType,
+    goalValue: goalValue, rewardPoints: rewardPoints, status: status,
+    participantsCount: participantsCount,
+    currentProgress: currentProgress ?? this.currentProgress,
+    completionStatus: completionStatus ?? this.completionStatus,
+  );
+
   static int _int(dynamic value) => value is int ? value : int.tryParse(value?.toString() ?? '') ?? 0;
 }

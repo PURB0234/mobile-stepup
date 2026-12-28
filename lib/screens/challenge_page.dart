@@ -24,8 +24,14 @@ class _ChallengePageState extends State<ChallengePage> {
   late final ChallengeService _service = ChallengeService(widget.api);
   late Future<List<Challenge>> _future;
   final Set<int> _busy = {};
+  final Map<int, Challenge> _participations = {};
   @override
-  void initState() { super.initState(); _future = _service.getChallenges(); }
+  void initState() { super.initState(); _future = _loadChallenges(); }
+
+  Future<List<Challenge>> _loadChallenges() async {
+    final items = await _service.getChallenges();
+    return items.map((item) => _participations[item.id] ?? item).toList();
+  }
 
   Future<void> _reload() async {
     setState(() => _future = _service.getChallenges());
@@ -41,6 +47,7 @@ class _ChallengePageState extends State<ChallengePage> {
     setState(() => _busy.add(item.id));
     try {
       await _service.join(item.id);
+      _participations[item.id] = item.copyWith(currentProgress: 0, completionStatus: 'in_progress');
       _message('Berhasil bergabung dengan challenge.');
       await _reload();
     } on ApiException catch (e) { _message(e.message); }
@@ -90,7 +97,10 @@ class _ChallengePageState extends State<ChallengePage> {
     setState(() => _busy.add(item.id));
     try {
       final participant = await _service.updateProgress(id: item.id, progress: value);
-      if (participant['completion_status']?.toString() == 'completed') {
+      final updatedProgress = int.tryParse(participant['current_progress']?.toString() ?? '') ?? value;
+      final updatedStatus = participant['completion_status']?.toString() ?? 'in_progress';
+      _participations[item.id] = item.copyWith(currentProgress: updatedProgress, completionStatus: updatedStatus);
+      if (updatedStatus == 'completed') {
         try {
           final profile = await widget.api.get('me', authenticated: true);
           final data = profile['data'];
@@ -205,7 +215,7 @@ class _ChallengePageState extends State<ChallengePage> {
             Text((ratio * 100).round().toString() + '%', style: const TextStyle(color: _green, fontSize: 11, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 7),
-          ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0), minHeight: 8, backgroundColor: const Color(0xFFEDF1EE), color: item.isCompleted ? const Color(0xFFDAA520) : _green)),
+          ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0).toDouble(), minHeight: 8, backgroundColor: const Color(0xFFEDF1EE), color: item.isCompleted ? const Color(0xFFDAA520) : _green)),
           const SizedBox(height: 13),
         ] else ...[
           const SizedBox(height: 8),
