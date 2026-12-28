@@ -27,8 +27,8 @@ class _RewardPageState extends State<RewardPage> {
   @override
   void initState() { super.initState(); points = widget.points; _load(); }
   void _load() { rewards = widget.service.fetchRewards(); history = widget.service.fetchHistory(widget.userId); }
-  Future<void> _refreshRewards() async { final f = widget.service.fetchRewards(); setState(() => rewards = f); try { await f; } catch (_) {} }
-  Future<void> _refreshHistory() async { final f = widget.service.fetchHistory(widget.userId); setState(() => history = f); try { await f; } catch (_) {} }
+  Future<void> _refreshRewards() async { final f = widget.service.fetchRewards(); setState(() { rewards = f; }); try { await f; } catch (_) {} }
+  Future<void> _refreshHistory() async { final f = widget.service.fetchHistory(widget.userId); setState(() { history = f; }); try { await f; } catch (_) {} }
 
   Future<void> _redeem(Reward r) async {
     if (busy || r.stock < 1 || points < r.points) return;
