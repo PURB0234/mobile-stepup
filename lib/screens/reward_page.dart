@@ -183,7 +183,7 @@ class _RewardPageState extends State<RewardPage> {
           Text('${r.points} poin • Stok ${r.stock}', style: const TextStyle(color: green, fontSize: 11)),
           const SizedBox(height: 6),
           SizedBox(height: 34, child: FilledButton(
-            onPressed: !widget.isAdmin && r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null,
+            onPressed: widget.isAdmin ? () => _showDetail(r) : r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null,
             child: Text(widget.isAdmin ? 'Kelola' : busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'),
           )),
         ])),
