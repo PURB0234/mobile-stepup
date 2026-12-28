@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../config/api_config.dart';
 import '../models/redemption.dart';
 import '../models/reward.dart';
@@ -83,9 +84,12 @@ class _RewardPageState extends State<RewardPage> {
     final cost = TextEditingController(text: item?.points.toString() ?? '');
     final stock = TextEditingController(text: item?.stock.toString() ?? '');
     final image = TextEditingController(text: item?.image ?? '');
+    XFile? selectedImage;
+    final picker = ImagePicker();
     final saved = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialogState) => AlertDialog(
         title: Text(item == null ? 'Tambah Reward' : 'Edit Reward'),
         content: SizedBox(
           width: 420,
@@ -123,6 +127,35 @@ class _RewardPageState extends State<RewardPage> {
                     controller: image,
                     decoration: const InputDecoration(labelText: 'Path / URL gambar (opsional)'),
                   ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final picked = await picker.pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 85,
+                          maxWidth: 1600,
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedImage = picked);
+                        }
+                      } catch (e) {
+                        if (c.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Gagal memilih gambar: $e')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(selectedImage == null ? 'Pilih gambar dari galeri' : 'Ganti gambar'),
+                  ),
+                  if (selectedImage != null)
+                    Text(
+                      'Dipilih: ${selectedImage!.name}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),
@@ -143,12 +176,13 @@ class _RewardPageState extends State<RewardPage> {
           ),
         ],
       ),
+      ),
     );
     if (saved == true && mounted) {
       try {
         final p = int.parse(cost.text.trim()), st = int.parse(stock.text.trim());
         if (item == null) {
-          await widget.service.createReward(name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text);
+          await widget.service.createReward(name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text, imageFilePath: selectedImage?.path);
         } else {
           await widget.service.updateReward(item.id, name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text);
         }
