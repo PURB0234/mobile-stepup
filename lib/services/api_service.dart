@@ -7,17 +7,14 @@ import '../config/api_config.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
-
   final String message;
   final int? statusCode;
-
   @override
   String toString() => message;
 }
 
 class ApiService {
   ApiService({http.Client? client}) : _client = client ?? http.Client();
-
   final http.Client _client;
   String? _token;
 
@@ -31,36 +28,29 @@ class ApiService {
     return Uri.parse('$base/$path');
   }
 
-  Map<String, String> _headers({bool authenticated = false}) {
-    return {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      if (authenticated && _token != null) 'Authorization': 'Bearer $_token',
-    };
-  }
+  Map<String, String> _headers({bool authenticated = false}) => {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    if (authenticated && _token != null) 'Authorization': 'Bearer $_token',
+  };
 
-  Future<Map<String, dynamic>> get(
-    String endpoint, {
-    bool authenticated = false,
-  }) {
-    return _send(
-      _client.get(_uri(endpoint), headers: _headers(authenticated: authenticated)),
-    );
-  }
+  Future<Map<String, dynamic>> get(String endpoint, {bool authenticated = false}) =>
+      _send(_client.get(_uri(endpoint), headers: _headers(authenticated: authenticated)));
 
-  Future<Map<String, dynamic>> post(
-    String endpoint, {
+  Future<Map<String, dynamic>> post(String endpoint, {
     Map<String, dynamic> body = const {},
     bool authenticated = false,
-  }) {
-    return _send(
-      _client.post(
-        _uri(endpoint),
-        headers: _headers(authenticated: authenticated),
-        body: jsonEncode(body),
-      ),
-    );
-  }
+  }) => _send(_client.post(_uri(endpoint),
+      headers: _headers(authenticated: authenticated), body: jsonEncode(body)));
+
+  Future<Map<String, dynamic>> put(String endpoint, {
+    Map<String, dynamic> body = const {},
+    bool authenticated = false,
+  }) => _send(_client.put(_uri(endpoint),
+      headers: _headers(authenticated: authenticated), body: jsonEncode(body)));
+
+  Future<Map<String, dynamic>> delete(String endpoint, {bool authenticated = false}) =>
+      _send(_client.delete(_uri(endpoint), headers: _headers(authenticated: authenticated)));
 
   Future<Map<String, dynamic>> _send(Future<http.Response> request) async {
     try {
@@ -71,31 +61,23 @@ class ApiService {
       } on FormatException {
         throw ApiException('Respons server tidak valid.', statusCode: response.statusCode);
       }
-
       final data = decoded is Map<String, dynamic>
           ? decoded
           : <String, dynamic>{'data': decoded};
-
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ApiException(
-          _messageFrom(data, response.statusCode),
-          statusCode: response.statusCode,
-        );
+        throw ApiException(_messageFrom(data, response.statusCode), statusCode: response.statusCode);
       }
       return data;
     } on TimeoutException {
       throw const ApiException('Koneksi ke server timeout. Coba lagi.');
     } on http.ClientException {
-      throw const ApiException(
-        'Tidak dapat terhubung ke server. Periksa server Laravel dan alamat API.',
-      );
+      throw const ApiException('Tidak dapat terhubung ke server. Periksa server Laravel dan alamat API.');
     }
   }
 
   String _messageFrom(Map<String, dynamic> data, int statusCode) {
     final message = data['message']?.toString();
     if (message != null && message.isNotEmpty) return message;
-
     final errors = data['errors'];
     if (errors is Map && errors.isNotEmpty) {
       final first = errors.values.first;
