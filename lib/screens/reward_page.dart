@@ -172,9 +172,41 @@ class _RewardPageState extends State<RewardPage> {
     }));
   });
 
-  Widget _rewardCard(Reward r) => GestureDetector(onTap: () => _showDetail(r), child: Card(clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: _image(r.image, 112)), Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green, fontSize: 11)), const SizedBox(height: 6), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar')))]))]));
+  Widget _rewardCard(Reward r) => GestureDetector(
+    onTap: () => _showDetail(r),
+    child: Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: _image(r.image, 112)),
+        Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('${r.points} poin • Stok ${r.stock}', style: const TextStyle(color: green, fontSize: 11)),
+          const SizedBox(height: 6),
+          SizedBox(height: 34, child: FilledButton(
+            onPressed: !widget.isAdmin && r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null,
+            child: Text(widget.isAdmin ? 'Kelola' : busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'),
+          )),
+        ])),
+      ]),
+    ),
+  );
 
-  Widget _rewardListCard(Reward r) => GestureDetector(onTap: () => _showDetail(r), child: Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [_image(r.image, 92), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green)), const SizedBox(height: 5), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'))) ]))])));
+  Widget _rewardListCard(Reward r) => GestureDetector(
+    onTap: () => _showDetail(r),
+    child: Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+      _image(r.image, 92), const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+        Text('${r.points} poin • Stok ${r.stock}', style: const TextStyle(color: green)),
+        const SizedBox(height: 5),
+        SizedBox(height: 34, child: FilledButton(
+          onPressed: !widget.isAdmin && r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null,
+          child: Text(widget.isAdmin ? 'Kelola' : busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'),
+        )),
+      ])),
+    ]))),
+  );
 
   Widget _image(String? path, double size) {
     if (path == null || path.isEmpty) return Container(width: size, height: size, color: const Color(0xFFE8F4ED), child: const Icon(Icons.card_giftcard, color: green));
