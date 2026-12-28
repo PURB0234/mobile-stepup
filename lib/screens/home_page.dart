@@ -4,6 +4,7 @@ import '../models/user.dart';
 import '../services/api_service.dart';
 import '../services/reward_service.dart';
 import 'reward_page.dart';
+import 'challenge_page.dart';
 import 'section_page.dart';
 
 const _green = Color(0xFF176B4D);
@@ -127,7 +128,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
           RewardPage(service: RewardService(widget.api), points: _points, userId: user.id, onPointsChanged: _onPointsChanged, onLogout: _logout),
-          SectionPage(section: StepUpSection.challenges, onLogout: _logout),
+          ChallengePage(api: widget.api, userId: user.id, onPointsChanged: _onPointsChanged, onLogout: _logout),
           SectionPage(section: StepUpSection.social, onLogout: _logout),
         ],
       ),
