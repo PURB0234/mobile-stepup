@@ -83,17 +83,67 @@ class _RewardPageState extends State<RewardPage> {
     final cost = TextEditingController(text: item?.points.toString() ?? '');
     final stock = TextEditingController(text: item?.stock.toString() ?? '');
     final image = TextEditingController(text: item?.image ?? '');
-    final saved = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-      title: Text(item == null ? 'Tambah Reward' : 'Edit Reward'),
-      content: SizedBox(width: 420, child: Form(key: key, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nama reward'), validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi' : null),
-        TextFormField(controller: desc, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Deskripsi'), validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi' : null),
-        TextFormField(controller: cost, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Poin'), validator: _validateNumber),
-        TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'), validator: _validateNumber),
-        TextFormField(controller: image, decoration: const InputDecoration(labelText: 'Path / URL gambar (opsional)')),
-      ])))),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('Simpan'))],
-    ));
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(item == null ? 'Tambah Reward' : 'Edit Reward'),
+        content: SizedBox(
+          width: 420,
+          child: Form(
+            key: key,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: name,
+                    decoration: const InputDecoration(labelText: 'Nama reward'),
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  TextFormField(
+                    controller: desc,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: const InputDecoration(labelText: 'Deskripsi'),
+                    validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi' : null,
+                  ),
+                  TextFormField(
+                    controller: cost,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Poin'),
+                    validator: _validateNumber,
+                  ),
+                  TextFormField(
+                    controller: stock,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Stok'),
+                    validator: _validateNumber,
+                  ),
+                  TextFormField(
+                    controller: image,
+                    decoration: const InputDecoration(labelText: 'Path / URL gambar (opsional)'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (key.currentState!.validate()) {
+                Navigator.pop(c, true);
+              }
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
     if (saved == true && mounted) {
       try {
         final p = int.parse(cost.text.trim()), st = int.parse(stock.text.trim());
