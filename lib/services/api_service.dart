@@ -52,6 +52,28 @@ class ApiService {
   Future<Map<String, dynamic>> delete(String endpoint, {bool authenticated = false}) =>
       _send(_client.delete(_uri(endpoint), headers: _headers(authenticated: authenticated)));
 
+  Future<Map<String, dynamic>> postMultipart(
+    String endpoint, {
+    required Map<String, String> fields,
+    String? filePath,
+    String fileField = 'gambar',
+    bool authenticated = false,
+    String? methodOverride,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri(endpoint));
+    request.headers['Accept'] = 'application/json';
+    if (authenticated && _token != null) {
+      request.headers['Authorization'] = 'Bearer $_token';
+    }
+    request.fields.addAll(fields);
+    if (methodOverride != null) request.fields['_method'] = methodOverride;
+    if (filePath != null && filePath.isNotEmpty) {
+      request.files.add(await http.MultipartFile.fromPath(fileField, filePath));
+    }
+    final streamed = await request.send().timeout(ApiConfig.requestTimeout);
+    return _send(http.Response.fromStream(streamed));
+  }
+
   Future<Map<String, dynamic>> _send(Future<http.Response> request) async {
     try {
       final response = await request.timeout(ApiConfig.requestTimeout);
