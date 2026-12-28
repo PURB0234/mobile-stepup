@@ -6,7 +6,6 @@ import '../services/challenge_service.dart';
 
 const _green = Color(0xFF176B4D);
 const _darkGreen = Color(0xFF104B38);
-const _mint = Color(0xFFE8F4ED);
 const _ink = Color(0xFF17251E);
 const _muted = Color(0xFF718078);
 
@@ -185,60 +184,162 @@ class _ChallengePageState extends State<ChallengePage> {
   Widget _challengeCard(Challenge item) {
     final busy = _busy.contains(item.id);
     final progress = item.currentProgress.clamp(0, item.goalValue);
-    final ratio = item.goalValue <= 0 ? 0.0 : progress / item.goalValue;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19), border: Border.all(color: const Color(0xFFE7ECE8))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width: 43, height: 43, decoration: BoxDecoration(color: _mint, borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.directions_walk_rounded, color: _green)),
-          const SizedBox(width: 11),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(item.title, style: const TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            Text(item.description.isEmpty ? 'Selesaikan target aktivitas dan kumpulkan poin.' : item.description, style: const TextStyle(color: _muted, fontSize: 11, height: 1.4)),
-          ])),
-          const SizedBox(width: 8),
-          _pointsTag(item.rewardPoints),
-        ]),
-        const SizedBox(height: 15),
-        Row(children: [
-          const Text('Target', style: TextStyle(color: _muted, fontSize: 11)),
-          const Spacer(),
-          Text(item.goalValue.toString() + ' ' + item.unitLabel, style: const TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w700)),
-        ]),
-        if (item.isJoined) ...[
-          const SizedBox(height: 12),
-          Row(children: [
-            Text(progress.toString() + ' / ' + item.goalValue.toString() + ' ' + item.unitLabel, style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w700)),
-            const Spacer(),
-            Text((ratio * 100).round().toString() + '%', style: const TextStyle(color: _green, fontSize: 11, fontWeight: FontWeight.w800)),
-          ]),
-          const SizedBox(height: 7),
-          ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0).toDouble(), minHeight: 8, backgroundColor: const Color(0xFFEDF1EE), color: item.isCompleted ? const Color(0xFFDAA520) : _green)),
-          const SizedBox(height: 13),
-        ] else ...[
-          const SizedBox(height: 8),
-          Text(item.participantsCount.toString() + ' peserta telah bergabung', style: const TextStyle(color: _muted, fontSize: 10)),
-          const SizedBox(height: 13),
-        ],
-        SizedBox(width: double.infinity, child: item.isCompleted
-          ? OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.check_circle_rounded), label: const Text('Challenge selesai'))
-          : item.isJoined
-            ? FilledButton.icon(onPressed: busy ? null : () => _editProgress(item), icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.edit_note_rounded), label: Text(busy ? 'Memproses...' : 'Update progres'))
-            : FilledButton(onPressed: busy ? null : () => _join(item), child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Gabung challenge')),
+    final ratio = item.goalValue <= 0 ? 0.0 : (progress / item.goalValue).clamp(0.0, 1.0).toDouble();
+    return Stack(children: [
+      Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 7))],
         ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _banner(item, ratio),
+            _cardBody(item, busy),
+          ]),
+        ),
+      ),
+      Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFE7ECE8))),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _banner(Challenge item, double ratio) {
+    const bannerHeight = 196.0;
+    const curveDepth = 22.0;
+    final percent = (ratio * 100).round();
+    final joined = item.isJoined;
+    return ClipPath(
+      clipper: const _BannerCurveClipper(height: bannerHeight, depth: curveDepth),
+      child: Container(
+        height: bannerHeight + curveDepth,
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [_green, _darkGreen], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+        child: Stack(children: [
+          Positioned(right: -56, top: -46, child: _bubble(178, const Color(0x14FFFFFF))),
+          Positioned(right: 54, bottom: 26, child: _bubble(58, const Color(0x10FFFFFF))),
+          Positioned(left: -30, top: 58, child: _bubble(88, const Color(0x0FFFFFFF))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, curveDepth + 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0x2EFFFFFF), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.directions_walk_rounded, color: Colors.white, size: 24)),
+                const Spacer(),
+                _bannerChip(item, percent),
+              ]),
+              const SizedBox(height: 12),
+              const Text('TARGET', style: TextStyle(color: Color(0xB8FFFFFF), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+              const SizedBox(height: 3),
+              Text('${_number(item.goalValue)} ${item.unitLabel}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -0.3)),
+              const SizedBox(height: 6),
+              if (joined) ...[
+                ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: ratio, minHeight: 7, backgroundColor: const Color(0x33FFFFFF), color: item.isCompleted ? const Color(0xFFFFD25E) : Colors.white)),
+                const SizedBox(height: 7),
+                Text('${_number(item.currentProgress)} dari ${_number(item.goalValue)} ${item.unitLabel}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFCFE6D9), fontSize: 10, fontWeight: FontWeight.w600)),
+              ] else
+                Text(item.description.isEmpty ? 'Selesaikan target aktivitas dan kumpulkan poin.' : item.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFD5E9DE), fontSize: 11, height: 1.35)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  String _number(int value) {
+    final digits = value.abs().toString();
+    final chunked = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) chunked.write('.');
+      chunked.write(digits[i]);
+    }
+    return (value < 0 ? '-' : '') + chunked.toString();
+  }
+
+  Widget _bannerChip(Challenge item, int percent) {
+    final label = item.isCompleted ? 'Selesai' : (item.isJoined ? '$percent% selesai' : '${item.participantsCount} peserta');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(20)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(item.isJoined ? Icons.insights_rounded : Icons.groups_rounded, size: 12, color: const Color(0xFFEAF6EF)),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
       ]),
     );
   }
 
-  Widget _pointsTag(int points) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(color: const Color(0xFFFFF5DD), borderRadius: BorderRadius.circular(20)),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.stars_rounded, size: 13, color: Color(0xFFD59A21)),
-      const SizedBox(width: 4),
-      Text('+' + points.toString(), style: const TextStyle(color: Color(0xFF9A6A0C), fontSize: 10, fontWeight: FontWeight.w800)),
+  Widget _bubble(double size, Color color) => Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+
+  Widget _cardBody(Challenge item, bool busy) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(child: Text(item.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25))),
+          const SizedBox(width: 14),
+          _rewardBlock(item.rewardPoints),
+        ]),
+        const SizedBox(height: 16),
+        _cardButton(item, busy),
+      ]),
+    );
+  }
+
+  Widget _rewardBlock(int points) => Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+    const Text('Poin', style: TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+    const SizedBox(height: 3),
+    Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.stars_rounded, size: 12, color: Color(0xFFD59A21)),
+      const SizedBox(width: 3),
+      Text('+$points', style: const TextStyle(color: Color(0xFF9A6A0C), fontSize: 13, fontWeight: FontWeight.w800)),
     ]),
-  );
+  ]);
+
+  Widget _cardButton(Challenge item, bool busy) {
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(26));
+    final size = const Size.fromHeight(48);
+    const labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w800);
+    if (item.isCompleted) {
+      return OutlinedButton.icon(
+        onPressed: null,
+        icon: const Icon(Icons.check_circle_rounded, size: 18),
+        label: const Text('Challenge selesai', style: labelStyle),
+        style: OutlinedButton.styleFrom(shape: shape, minimumSize: size, disabledForegroundColor: _green, side: const BorderSide(color: Color(0xFFCFDCD4))),
+      );
+    }
+    final style = FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white, shape: shape, minimumSize: size, disabledBackgroundColor: const Color(0xFF9DBBAD));
+    if (item.isJoined) {
+      return FilledButton.icon(
+        onPressed: busy ? null : () => _editProgress(item),
+        style: style,
+        icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.edit_note_rounded, size: 19),
+        label: Text(busy ? 'Memproses...' : 'Update progres', style: labelStyle),
+      );
+    }
+    return FilledButton(
+      onPressed: busy ? null : () => _join(item),
+      style: style,
+      child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Gabung challenge', style: labelStyle),
+    );
+  }
+}
+
+class _BannerCurveClipper extends CustomClipper<Path> {
+  const _BannerCurveClipper({required this.height, required this.depth});
+  final double height;
+  final double depth;
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, height)
+    ..quadraticBezierTo(size.width / 2, height + depth * 2, 0, height)
+    ..close();
+  @override
+  bool shouldReclip(covariant _BannerCurveClipper oldClipper) => oldClipper.height != height || oldClipper.depth != depth;
 }
