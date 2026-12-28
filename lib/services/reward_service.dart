@@ -26,12 +26,19 @@ class RewardService {
 
   Future<void> createReward({
     required String name, required String description,
-    required int points, required int stock, String? image,
+    required int points, required int stock, String? image, String? imageFilePath,
   }) async {
-    final response = await _api.post('rewards', authenticated: true, body: {
-      'name_reward': name, 'description': description, 'poin': points,
-      'stok': stock, if (image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
-    });
+    final fields = <String, String>{
+      'name_reward': name, 'description': description,
+      'poin': points.toString(), 'stok': stock.toString(),
+      if (imageFilePath == null && image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
+    };
+    final response = imageFilePath != null && imageFilePath.isNotEmpty
+        ? await _api.postMultipart('rewards', fields: fields, filePath: imageFilePath, authenticated: true)
+        : await _api.post('rewards', authenticated: true, body: {
+            'name_reward': name, 'description': description, 'poin': points,
+            'stok': stock, if (image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
+          });
     if (response['success'] != true) {
       throw ApiException(response['message']?.toString() ?? 'Gagal menambahkan reward.');
     }
@@ -39,12 +46,19 @@ class RewardService {
 
   Future<void> updateReward(int id, {
     required String name, required String description,
-    required int points, required int stock, String? image,
+    required int points, required int stock, String? image, String? imageFilePath,
   }) async {
-    final response = await _api.put('rewards/$id', authenticated: true, body: {
-      'name_reward': name, 'description': description, 'poin': points,
-      'stok': stock, if (image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
-    });
+    final fields = <String, String>{
+      'name_reward': name, 'description': description,
+      'poin': points.toString(), 'stok': stock.toString(),
+      if (imageFilePath == null && image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
+    };
+    final response = imageFilePath != null && imageFilePath.isNotEmpty
+        ? await _api.postMultipart('rewards/$id', fields: fields, filePath: imageFilePath, authenticated: true, methodOverride: 'PUT')
+        : await _api.put('rewards/$id', authenticated: true, body: {
+            'name_reward': name, 'description': description, 'poin': points,
+            'stok': stock, if (image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
+          });
     if (response['success'] != true) {
       throw ApiException(response['message']?.toString() ?? 'Gagal memperbarui reward.');
     }
