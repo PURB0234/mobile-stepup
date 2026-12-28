@@ -16,6 +16,47 @@ class RewardService {
     return data.whereType<Map<String, dynamic>>().map(Reward.fromJson).toList(growable: false);
   }
 
+  Future<Reward> fetchReward(int id) async {
+    final response = await _api.get('rewards/$id');
+    if (response['success'] != true || response['data'] is! Map<String, dynamic>) {
+      throw ApiException(response['message']?.toString() ?? 'Detail reward tidak tersedia.');
+    }
+    return Reward.fromJson(response['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> createReward({
+    required String name, required String description,
+    required int points, required int stock, String? image,
+  }) async {
+    final response = await _api.post('rewards', authenticated: true, body: {
+      'name_reward': name, 'description': description, 'poin': points,
+      'stok': stock, if (image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
+    });
+    if (response['success'] != true) {
+      throw ApiException(response['message']?.toString() ?? 'Gagal menambahkan reward.');
+    }
+  }
+
+  Future<void> updateReward(int id, {
+    required String name, required String description,
+    required int points, required int stock, String? image,
+  }) async {
+    final response = await _api.put('rewards/$id', authenticated: true, body: {
+      'name_reward': name, 'description': description, 'poin': points,
+      'stok': stock, if (image != null && image.trim().isNotEmpty) 'gambar': image.trim(),
+    });
+    if (response['success'] != true) {
+      throw ApiException(response['message']?.toString() ?? 'Gagal memperbarui reward.');
+    }
+  }
+
+  Future<void> deleteReward(int id) async {
+    final response = await _api.delete('rewards/$id', authenticated: true);
+    if (response['success'] != true) {
+      throw ApiException(response['message']?.toString() ?? 'Gagal menghapus reward.');
+    }
+  }
+
   Future<int> redeem(int rewardId) async {
     final response = await _api.post('rewards/redeem', body: {'reward_id': rewardId}, authenticated: true);
     if (response['success'] != true) {
