@@ -184,7 +184,7 @@ class _RewardPageState extends State<RewardPage> {
         if (item == null) {
           await widget.service.createReward(name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text, imageFilePath: selectedImage?.path);
         } else {
-          await widget.service.updateReward(item.id, name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text);
+          await widget.service.updateReward(item.id, name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text, imageFilePath: selectedImage?.path);
         }
         if (!mounted) return;
         await _refreshRewards();
