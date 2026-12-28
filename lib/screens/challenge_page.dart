@@ -34,7 +34,7 @@ class _ChallengePageState extends State<ChallengePage> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = _service.getChallenges());
+    setState(() => _future = _loadChallenges());
     await _future;
   }
 
