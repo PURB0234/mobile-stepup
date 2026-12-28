@@ -7,11 +7,12 @@ import '../services/reward_service.dart';
 const green = Color(0xFF176B4D);
 
 class RewardPage extends StatefulWidget {
-  const RewardPage({super.key, required this.service, required this.points, required this.userId, required this.onPointsChanged, required this.onLogout});
+  const RewardPage({super.key, required this.service, required this.points, required this.userId, required this.onPointsChanged, required this.onLogout, this.isAdmin = false});
   final RewardService service;
   final int points, userId;
   final ValueChanged<int> onPointsChanged;
   final Future<void> Function() onLogout;
+  final bool isAdmin;
   @override
   State<RewardPage> createState() => _RewardPageState();
 }
@@ -51,6 +52,88 @@ class _RewardPageState extends State<RewardPage> {
     }
   }
 
+
+  Future<void> _showDetail(Reward r) async {
+    try {
+      final item = await widget.service.fetchReward(r.id);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (c) => AlertDialog(
+        title: Text(item.name),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: _image(item.image, 180)), const SizedBox(height: 12),
+          Text(item.description), const SizedBox(height: 10),
+          Text('${item.points} poin • Stok ${item.stock}', style: const TextStyle(color: green, fontWeight: FontWeight.bold)),
+        ])),
+        actions: [
+          if (widget.isAdmin) TextButton(onPressed: () { Navigator.pop(c); _showRewardForm(item); }, child: const Text('Edit')),
+          if (widget.isAdmin) TextButton(onPressed: () { Navigator.pop(c); _deleteReward(item); }, child: const Text('Hapus')),
+          if (!widget.isAdmin) FilledButton(onPressed: item.stock > 0 && points >= item.points ? () { Navigator.pop(c); _redeem(item); } : null, child: const Text('Tukar')),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup')),
+        ],
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _showRewardForm([Reward? item]) async {
+    final key = GlobalKey<FormState>();
+    final name = TextEditingController(text: item?.name ?? '');
+    final desc = TextEditingController(text: item?.description ?? '');
+    final cost = TextEditingController(text: item?.points.toString() ?? '');
+    final stock = TextEditingController(text: item?.stock.toString() ?? '');
+    final image = TextEditingController(text: item?.image ?? '');
+    final saved = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text(item == null ? 'Tambah Reward' : 'Edit Reward'),
+      content: SizedBox(width: 420, child: Form(key: key, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nama reward'), validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi' : null),
+        TextFormField(controller: desc, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Deskripsi'), validator: (v) => v == null || v.trim().isEmpty ? 'Wajib diisi' : null),
+        TextFormField(controller: cost, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Poin'), validator: _validateNumber),
+        TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'), validator: _validateNumber),
+        TextFormField(controller: image, decoration: const InputDecoration(labelText: 'Path / URL gambar (opsional)')),
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('Simpan'))],
+    ));
+    if (saved == true && mounted) {
+      try {
+        final p = int.parse(cost.text.trim()), st = int.parse(stock.text.trim());
+        if (item == null) {
+          await widget.service.createReward(name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text);
+        } else {
+          await widget.service.updateReward(item.id, name: name.text.trim(), description: desc.text.trim(), points: p, stock: st, image: image.text);
+        }
+        if (!mounted) return;
+        await _refreshRewards();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(item == null ? 'Reward ditambahkan.' : 'Reward diperbarui.')));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+    name.dispose(); desc.dispose(); cost.dispose(); stock.dispose(); image.dispose();
+  }
+
+  String? _validateNumber(String? value) {
+    final n = int.tryParse(value?.trim() ?? '');
+    return n == null || n < 0 ? 'Masukkan angka 0 atau lebih' : null;
+  }
+
+  Future<void> _deleteReward(Reward item) async {
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Hapus reward?'),
+      content: Text('Hapus "${item.name}"? Tindakan ini tidak dapat dibatalkan.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus'))],
+    ));
+    if (yes != true) return;
+    try {
+      await widget.service.deleteReward(item.id);
+      if (!mounted) return;
+      await _refreshRewards();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reward berhasil dihapus.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
   Future<void> _logout() async {
     setState(() => loggingOut = true);
     try { await widget.onLogout(); } finally { if (mounted) setState(() => loggingOut = false); }
@@ -59,7 +142,7 @@ class _RewardPageState extends State<RewardPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF6F8F6),
-    appBar: AppBar(title: const Text('Reward'), backgroundColor: const Color(0xFFF6F8F6), actions: [IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)), IconButton(tooltip: 'Keluar', onPressed: loggingOut ? null : _logout, icon: loggingOut ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.logout_rounded))]),
+    appBar: AppBar(title: const Text('Reward'), backgroundColor: const Color(0xFFF6F8F6), actions: [if (widget.isAdmin) IconButton(tooltip: 'Tambah reward', onPressed: () => _showRewardForm(), icon: const Icon(Icons.add)), IconButton(onPressed: () => setState(_load), icon: const Icon(Icons.refresh)), IconButton(tooltip: 'Keluar', onPressed: loggingOut ? null : _logout, icon: loggingOut ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.logout_rounded))]),
     body: Column(children: [
       Container(margin: const EdgeInsets.fromLTRB(18, 8, 18, 14), padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(18)), child: Row(children: [const Expanded(child: Text('POIN KAMU', style: TextStyle(color: Colors.white))), Text(points.toString() + ' poin', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold))])),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: SegmentedButton<int>(segments: const [ButtonSegment(value: 0, label: Text('Katalog')), ButtonSegment(value: 1, label: Text('Riwayat'))], selected: {tab}, onSelectionChanged: (s) => setState(() => tab = s.first))),
@@ -89,9 +172,9 @@ class _RewardPageState extends State<RewardPage> {
     }));
   });
 
-  Widget _rewardCard(Reward r) => Card(clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: _image(r.image, 112)), Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green, fontSize: 11)), const SizedBox(height: 6), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar')))]))]));
+  Widget _rewardCard(Reward r) => GestureDetector(onTap: () => _showDetail(r), child: Card(clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: _image(r.image, 112)), Padding(padding: const EdgeInsets.all(9), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green, fontSize: 11)), const SizedBox(height: 6), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar')))]))]));
 
-  Widget _rewardListCard(Reward r) => Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [_image(r.image, 92), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green)), const SizedBox(height: 5), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'))) ]))])));
+  Widget _rewardListCard(Reward r) => GestureDetector(onTap: () => _showDetail(r), child: Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [_image(r.image, 92), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)), Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis), Text(r.points.toString() + ' poin • Stok ' + r.stock.toString(), style: const TextStyle(color: green)), const SizedBox(height: 5), SizedBox(height: 34, child: FilledButton(onPressed: r.stock > 0 && points >= r.points && !busy ? () => _redeem(r) : null, child: Text(busyId == r.id ? 'Memproses...' : r.stock < 1 ? 'Stok habis' : points < r.points ? 'Poin kurang' : 'Tukar'))) ]))])));
 
   Widget _image(String? path, double size) {
     if (path == null || path.isEmpty) return Container(width: size, height: size, color: const Color(0xFFE8F4ED), child: const Icon(Icons.card_giftcard, color: green));
