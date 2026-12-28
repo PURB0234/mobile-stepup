@@ -91,7 +91,7 @@ class _RewardPageState extends State<RewardPage> {
         TextFormField(controller: cost, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Poin'), validator: _validateNumber),
         TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'), validator: _validateNumber),
         TextFormField(controller: image, decoration: const InputDecoration(labelText: 'Path / URL gambar (opsional)')),
-      ]))),
+      ])))),
       actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(c, true); }, child: const Text('Simpan'))],
     ));
     if (saved == true && mounted) {
